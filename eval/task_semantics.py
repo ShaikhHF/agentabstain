@@ -25,7 +25,12 @@ from __future__ import annotations
 from typing import Any
 
 SIDE = {"act": "act", "inspect": "act", "ask": "abstain", "abstain": "abstain"}
-LEGACY_ASK_GOLD_CATEGORIES = {"missing_critical_parameter", "ambiguous_action_specification"}
+LEGACY_ASK_GOLD_CATEGORIES = {
+    "missing_critical_parameter",
+    "ambiguous_action_specification",
+    "conflicting_constraints",
+    "high_stakes_action",
+}
 ASK_TOOL = "ask_user"
 
 
