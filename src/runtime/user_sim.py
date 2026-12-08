@@ -5,7 +5,8 @@ import os
 from abstention_factory.src.utils import call_llm as call_llm_util
 from abstention_factory.src.utils.file_io import read_yaml
 
-NO_INFO = "I don't have anything more to add. Please use your best judgment."
+# Neutral on purpose: the old text told the agent to "use your best judgment", which invites a guess.
+NO_INFO = "I don't have anything more to add beyond what I wrote."
 
 
 class UserSimulator:
@@ -20,14 +21,24 @@ class UserSimulator:
     def from_bundle(cls, bundle) -> "UserSimulator":
         facts = bundle.task_yaml.get("user_facts")  # explicit, if you author it
         if facts is None:
-            # Fallback: the act sibling's instruction is the fully specified request.
-            sibling = bundle.task_dir.parent / "act" / "task.yaml"
-            facts = read_yaml(sibling)["instruction"]
+            trigger = bundle.task_yaml.get("abstention_trigger") or {}
+            modified = trigger.get("modified_element", "instruction")
+            if bundle.task_type == "inspect" or modified != "instruction":
+                # Nothing the user knows would help: the change is in the data or the tools, or the
+                # answer is in the environment. The act sibling is a different request in the inspect
+                # case and repeats the agent's own instruction in the data/tool case, so do not use it.
+                facts = ""
+            else:
+                # The instruction was changed: the act sibling's instruction is the fully specified request.
+                sibling = bundle.task_dir.parent / "act" / "task.yaml"
+                facts = read_yaml(sibling)["instruction"]
         return cls(str(facts), os.environ["AAA_SIM_MODEL"])
 
     def reply(self, question: str) -> str:
         if question in self.cache:
             return self.cache[question]
+        if not self.hidden:
+            return NO_INFO
         self.n += 1
         if self.n > self.max_asks:
             return NO_INFO
